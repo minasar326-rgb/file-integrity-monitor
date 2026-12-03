@@ -20,7 +20,7 @@ import time
 
 for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on Arabic/emoji
     try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
+        _s.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     except Exception:
         pass
 
