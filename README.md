@@ -106,6 +106,27 @@ python3 fim.py check demo        # 🚨 يكشف التعديل فورًا
 - التحقق من سلامة ملفات دليل جنائي رقمي بعد نسخها.
 
 ---
+
+## 🖱️ التحميل والتشغيل بدبل كليك (أسهل طريقة)
+
+1. نزّل النسخة المناسبة من صفحة [Releases](https://github.com/minasar326-rgb/file-integrity-monitor/releases):
+   - **كالي / لينكس**: الملف `fim-linux`
+   - **ويندوز**: الملف `fim-windows.exe`
+2. شغّله:
+   - ويندوز: دبل كليك على `fim-windows.exe`
+   - لينكس/كالي: `chmod +x fim-linux` مرة واحدة، وبعدين `./fim-linux`
+3. هيتفتحلك المتصفح: اختار المجلد اللي عايز تحميه من الصفحة نفسها (بتفتح المجلدات بالضغط)، ودوس **راقب المجلد ده**.
+4. دوس **سجّل الحالة السليمة** عشان تتاخد بصمة لكل ملف، وبعدها **افحص الآن** يكشف أي ملف اتعدّل أو اتضاف أو اتمسح. الأداة بتقرأ الملفات بس ومش بتعدّل فيها.
+
+## 🖱️ Download and double-click (easiest)
+
+1. Download from [Releases](https://github.com/minasar326-rgb/file-integrity-monitor/releases): `fim-linux` (Kali/Linux) or `fim-windows.exe` (Windows).
+2. Windows: double-click. Linux: `chmod +x fim-linux` once, then `./fim-linux`.
+3. Your browser opens; pick the folder to protect inside the page (click through folders) and press **Watch this folder**.
+4. Press **Record clean state** to fingerprint every file, then **Check now** to catch any modified, added or deleted file. The tool only reads files.
+Running with no arguments starts this app mode; the CLI (`init`, `check`, `watch`, `ui`, ...) is unchanged.
+
+---
 ---
 
 # 🔒 FIM — File Integrity Monitor (English)

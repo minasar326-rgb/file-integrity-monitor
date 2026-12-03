@@ -18,6 +18,12 @@ import sys
 import threading
 import time
 
+for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on Arabic/emoji
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 VERSION = "1.0.0"
 STATE_DIR = ".fim"
 BASELINE = "baseline.json"
@@ -460,14 +466,25 @@ def main(argv=None):
     add_folder(p)
     p.add_argument("--limit", type=int, default=30, help="max events to show (default 30)")
 
+    p = sub.add_parser("app", help="double-click mode: pick a folder in the page, then watch it")
+    p.add_argument("folder", nargs="?", help="optional folder to start with")
+    p.add_argument("--port", type=int, default=0, help="0 = pick a free port")
+
     p = sub.add_parser("ui", help="start the local web dashboard")
     add_folder(p)
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8001)
 
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        argv = ["app"]
     args = ap.parse_args(argv)
     if args.version:
         print("FIM v%s" % VERSION)
+        return 0
+    if args.cmd == "app":
+        serve(args.folder and os.path.abspath(args.folder) or None, "127.0.0.1", args.port)
         return 0
     if args.cmd == "init":
         return cmd_init(args)
@@ -507,12 +524,12 @@ font-weight:700;cursor:pointer;color:var(--ink);font-size:.95rem}
 <button class="tbtn primary" id="checkbtn"></button>
 <button class="tbtn danger" id="rebasebtn"></button>
 <button class="tbtn" id="dlbtn"></button>
+<button class="tbtn" id="folderbtn"></button>
 <span class="live"><span class="dot"></span><span id="livetxt"></span></span>
 </div>
 <div id="app"></div>
 </div>
 <script>
-let LANG='ar';
 const B={check:{ar:'افحص الآن',en:'Check now'},rebase:{ar:'قبول الحالة الحالية كخط أساس جديد',
 en:'Accept current state as new baseline'},dl:{ar:'تحميل التقرير',en:'Download report'},
 live:{ar:'مباشر — تحديث تلقائي كل ٥ ثوانٍ',en:'live - auto refresh every 5s'},
@@ -521,11 +538,46 @@ en:'Sure? The current state becomes the trusted baseline.'}};
 function applyBar(){document.getElementById('checkbtn').textContent=B.check[LANG];
 document.getElementById('rebasebtn').textContent=B.rebase[LANG];
 document.getElementById('dlbtn').textContent=B.dl[LANG];
-document.getElementById('livetxt').textContent=B.live[LANG];}
+document.getElementById('livetxt').textContent=B.live[LANG];document.getElementById('folderbtn').textContent=P.chg[LANG];}
+const P={pick:{ar:'اختر المجلد اللي عايز تراقبه',en:'Choose the folder you want to protect'},
+use:{ar:'راقب المجلد ده',en:'Watch this folder'},up:{ar:'⬆ فوق',en:'⬆ Up'},home:{ar:'🏠 الرئيسية',en:'🏠 Home'},
+hint:{ar:'اضغط على أي مجلد لفتحه، ولما توصل للمجلد المطلوب اضغط «راقب المجلد ده». الأداة بتقرأ الملفات بس ومش بتغيّر فيها حاجة.',
+en:'Click a folder to open it. When you reach the one you want, press "Watch this folder". The tool only reads files and never changes them.'},
+nobase:{ar:'المجلد ده لسه مفيهوش بصمات. اضغط الزرار عشان نسجّل الحالة السليمة الحالية لكل الملفات.',
+en:'This folder has no fingerprints yet. Press the button to record the current clean state of every file.'},
+mk:{ar:'سجّل الحالة السليمة (بصمة لكل ملف)',en:'Record clean state (fingerprint every file)'},
+chg:{ar:'غيّر المجلد',en:'Change folder'},wait:{ar:'جاري التسجيل...',en:'Working...'}};
+function toggleLang(){LANG=LANG==='ar'?'en':'ar';refresh();}
+function bar(show){document.querySelector('.toolbar').style.display=show?'':'none';}
+async function browse(path){const r=await fetch('/api/browse'+(path?'?path='+encodeURIComponent(path):''));
+const d=await r.json();window.CUR=d.path;
+let h='<div class="card"><h2 style="margin:0 0 8px">📁 '+P.pick[LANG]+'</h2><p>'+P.hint[LANG]+'</p>'+
+'<div class="path" dir="ltr" style="font-family:Consolas,monospace;margin:10px 0;font-weight:700">'+esc(d.path)+'</div>'+
+'<div class="toolbar"><button class="tbtn primary" id="usebtn">'+P.use[LANG]+'</button>'+
+(d.parent?'<button class="tbtn" data-p="'+esc(d.parent)+'">'+P.up[LANG]+'</button>':'')+
+d.roots.map(x=>'<button class="tbtn" data-p="'+esc(x)+'">'+esc(x)+'</button>').join('')+
+'<button class="tbtn" id="homebtn">'+P.home[LANG]+'</button>'+
+'<button class="langbtn" id="plang">'+(LANG==='ar'?'English':'العربية')+'</button></div>'+
+'<div style="max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:10px">'+
+d.dirs.map(x=>'<div class="dirrow" style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line)" dir="ltr" data-p="'+esc(x.p)+'">📁 '+esc(x.n)+'</div>').join('')+
+(d.dirs.length?'':'<div style="padding:14px;color:var(--muted)">—</div>')+'</div></div>';
+document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+document.getElementById('app').innerHTML=h;
+document.querySelectorAll('[data-p]').forEach(e=>e.onclick=()=>browse(e.getAttribute('data-p')));
+document.getElementById('homebtn').onclick=()=>browse('');
+document.getElementById('plang').onclick=()=>{LANG=LANG==='ar'?'en':'ar';browse(window.CUR);};
+document.getElementById('usebtn').onclick=async()=>{await fetch('/api/select',{method:'POST',
+body:JSON.stringify({path:window.CUR})});refresh();};}
 async function refresh(){const r=await fetch('/api/state');window.FIM_DATA=await r.json();
-if(window.FIM_DATA.no_baseline){document.getElementById('app').innerHTML=
-'<div class="card"><b>'+(LANG==='ar'?'لا يوجد خط أساس بعد. نفّذ: python3 fim.py init على هذا المجلد':
-'No baseline yet. Run: python3 fim.py init on this folder')+'</b></div>';return;}
+const d=window.FIM_DATA;
+if(d.no_folder){bar(false);if(!document.querySelector('.dirrow')&&!window.BROWSING){window.BROWSING=1;await browse(d.home);window.BROWSING=0;}return;}
+bar(true);
+if(d.no_baseline){document.getElementById('app').innerHTML='<div class="card"><p><b>📁 '+esc(d.root)+'</b></p><p>'+P.nobase[LANG]+
+'</p><div class="toolbar"><button class="tbtn primary" id="mkbtn">'+P.mk[LANG]+'</button><button class="tbtn" id="chgbtn">'+P.chg[LANG]+
+'</button><button class="langbtn" onclick="toggleLang()">'+(LANG==='ar'?'English':'العربية')+'</button></div></div>';
+document.getElementById('mkbtn').onclick=async()=>{const b=document.getElementById('mkbtn');b.textContent=P.wait[LANG];b.disabled=true;
+await fetch('/api/init',{method:'POST'});refresh();};
+document.getElementById('chgbtn').onclick=async()=>{await fetch('/api/unselect',{method:'POST'});refresh();};return;}
 render();}
 document.getElementById('checkbtn').onclick=async()=>{const b=document.getElementById('checkbtn');
 b.textContent=B.working[LANG];b.disabled=true;await fetch('/api/check',{method:'POST'});
@@ -533,28 +585,32 @@ await refresh();b.disabled=false;applyBar();};
 document.getElementById('rebasebtn').onclick=async()=>{if(!confirm(B.confirm[LANG]))return;
 await fetch('/api/rebaseline',{method:'POST'});await refresh();};
 document.getElementById('dlbtn').onclick=()=>{window.location='/report.html';};
+document.getElementById('folderbtn').onclick=async()=>{await fetch('/api/unselect',{method:'POST'});refresh();};
 applyBar();refresh();setInterval(refresh,5000);
 </script></body></html>"""
 
 
-def serve(root, host="127.0.0.1", port=8001):
+def serve(root=None, host="127.0.0.1", port=8001):
+    R = {"root": root}
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     report_js = REPORT_JS.rstrip()
     if report_js.endswith("render();"):
         report_js = report_js[:-len("render();")]
     page_html = UI_PAGE.replace("__CSS__", REPORT_CSS)
-    page_html = page_html.replace("<script>\nlet LANG='ar';",
-                                  "<script>" + report_js + "\nlet LANG='ar';", 1)
+    page_html = page_html.replace("<script>\nconst B=",
+                                  "<script>" + report_js + "\nconst B=", 1)
     page = page_html.encode("utf-8")
 
     def state_json():
-        baseline = load_baseline(root)
-        events = read_history(root)
+        if not R["root"]:
+            return {"no_folder": True, "home": os.path.expanduser("~")}
+        baseline = load_baseline(R["root"])
+        events = read_history(R["root"])
         dirty = False
         if events:
             last = events[-1]
             dirty = bool(last.get("added") or last.get("modified") or last.get("deleted"))
-        return {"root": root,
+        return {"root": R["root"],
                 "file_count": (baseline or {}).get("file_count", 0),
                 "baseline_date": (baseline or {}).get("created_at"),
                 "last_check": events[-1]["ts"] if events else None,
@@ -578,34 +634,76 @@ def serve(root, host="127.0.0.1", port=8001):
             u = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(self.path)
             if u.path == "/":
                 self._send(200, page)
+            elif u.path == "/api/browse":
+                q = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(u.query)
+                d = os.path.abspath((q.get("path") or [os.path.expanduser("~")])[0])
+                if not os.path.isdir(d):
+                    d = os.path.expanduser("~")
+                dirs = []
+                try:
+                    for name in sorted(os.listdir(d), key=str.lower):
+                        if name.startswith("."):
+                            continue
+                        if os.path.isdir(os.path.join(d, name)):
+                            dirs.append({"n": name, "p": os.path.join(d, name)})
+                except OSError:
+                    pass
+                parent = os.path.dirname(d)
+                roots = []
+                if os.name == "nt":
+                    import string
+                    roots = [c + ":\\" for c in string.ascii_uppercase if os.path.isdir(c + ":\\")]
+                self._send(200, __import__("json").dumps(
+                    {"path": d, "parent": parent if parent != d else "", "dirs": dirs[:500],
+                     "roots": roots}, ensure_ascii=False), "application/json")
             elif u.path == "/api/state":
                 self._send(200, __import__("json").dumps(state_json(), ensure_ascii=False),
                            "application/json")
-            elif u.path == "/report.html":
-                self._send(200, build_report(root))
+            elif u.path == "/report.html" and R["root"]:
+                self._send(200, build_report(R["root"]))
             else:
                 self._send(404, "not found", "text/plain; charset=utf-8")
 
         def do_POST(self):
             u = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(self.path)
-            if u.path == "/api/check":
-                out = do_check(root)
+            if u.path == "/api/select":
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    pth = os.path.abspath(str(__import__("json").loads(self.rfile.read(n) or b"{}").get("path", "")))
+                except Exception:
+                    pth = ""
+                if not pth or not os.path.isdir(pth):
+                    self._send(400, '{"ok": false}', "application/json")
+                    return
+                R["root"] = pth
+                self._send(200, '{"ok": true}', "application/json")
+            elif u.path == "/api/unselect":
+                R["root"] = None
+                self._send(200, '{"ok": true}', "application/json")
+            elif not R["root"] and u.path.startswith("/api/"):
+                self._send(400, '{"ok": false}', "application/json")
+            elif u.path == "/api/init":
+                files, warns = snapshot(R["root"])
+                save_baseline(R["root"], files)
+                self._send(200, '{"ok": true}', "application/json")
+            elif u.path == "/api/check":
+                out = do_check(R["root"])
                 self._send(200, __import__("json").dumps({"ok": out is not None}), "application/json")
             elif u.path == "/api/rebaseline":
-                files, warns = snapshot(root)
-                save_baseline(root, files)
-                append_history(root, {"ts": now_iso(), "added": [], "modified": [],
+                files, warns = snapshot(R["root"])
+                save_baseline(R["root"], files)
+                append_history(R["root"], {"ts": now_iso(), "added": [], "modified": [],
                                       "deleted": [], "rebaseline": True, "warnings": len(warns)})
                 self._send(200, '{"ok": true}', "application/json")
             else:
                 self._send(404, "not found", "text/plain; charset=utf-8")
 
     srv = ThreadingHTTPServer((host, port), H)
-    url = "http://%s:%d/" % (host, port)
+    url = "http://%s:%d/" % (host, srv.server_address[1])
     print("")
     print("  🔒 FIM - File Integrity Monitor v%s" % VERSION)
     print("  لوحة المراقبة تعمل على / dashboard at: %s" % url)
-    print("  المجلد / folder: %s" % root)
+    print("  المجلد / folder: %s" % (R["root"] or "(اختره من الصفحة / choose in the page)"))
     print("  Ctrl+C للإيقاف / to stop")
     try:
         import webbrowser

@@ -1,0 +1,73 @@
+name: build-and-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 -m py_compile fim.py
+
+  build-linux:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --name fim fim.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fim-linux
+          path: dist/fim
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --name fim fim.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fim-windows
+          path: dist/fim.exe
+
+  release:
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package artifacts
+        run: |
+          mkdir -p dist
+          cp artifacts/fim-linux/fim dist/fim-linux
+          cp artifacts/fim-windows/fim.exe dist/fim-windows.exe
+          chmod +x dist/fim-linux
+          ls -la dist/
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete v1.1.0 -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create v1.1.0 dist/fim-linux dist/fim-windows.exe -R ${{ github.repository }} \
+            --title "FIM v1.1.0" \
+            --notes "FIM as a double-click app (authorized use only). Download fim-windows.exe for Windows (double-click) or fim-linux for Kali/Linux (chmod +x, then run). A page opens in your browser. See README."
