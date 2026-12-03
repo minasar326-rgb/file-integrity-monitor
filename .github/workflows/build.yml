@@ -67,7 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v1.1.0 -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
-          gh release create v1.1.0 dist/fim-linux dist/fim-windows.exe -R ${{ github.repository }} \
-            --title "FIM v1.1.0" \
+          gh release delete v1.2.0 -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create v1.2.0 dist/fim-linux dist/fim-windows.exe -R ${{ github.repository }} \
+            --title "FIM v1.2.0" \
             --notes "FIM as a double-click app (authorized use only). Download fim-windows.exe for Windows (double-click) or fim-linux for Kali/Linux (chmod +x, then run). A page opens in your browser. See README."

@@ -14,8 +14,12 @@
 
 ## المميزات
 
-- **خط أساس SHA-256** لكل ملف داخل المجلد (بما فيه المجلدات الفرعية)، مع الحجم وتاريخ التعديل.
-- **كشف دقيق** لثلاثة أنواع من التغيير: جديد 🟢 / معدّل 🟠 / محذوف 🔴 — بمقارنة البصمات وليس التواريخ، فلا يخدعه تغيير التوقيتات.
+- **خط أساس SHA-256** لكل ملف داخل المجلد (بما فيه المجلدات الفرعية)، مع الحجم وتاريخ التعديل **والصلاحيات**.
+- **كشف دقيق** لأربعة أنواع من التغيير: جديد 🟢 / معدّل 🟠 / محذوف 🔴 / تغيير صلاحيات 🟣 — بمقارنة البصمات وليس التواريخ، فلا يخدعه تغيير التوقيتات.
+- **تقييم خطورة لكل تغيير (v1.2.0):** كل ملف يُصنّف (أسرار/تنفيذي/سكربت/إعدادات/بدء تشغيل/ويب) وكل تغيير يأخذ درجة خطورة: حرج (مفتاح SSH مصرّح به جديد، setuid جديد)، عالٍ (سكربت عُدّل، ملف أسرار تغيّر، ملف أصبح قابلًا للتنفيذ، ملفات cron/بدء التشغيل)… مع شرح عربي/إنجليزي لسبب الخطورة.
+- **فرق نصي حقيقي (diff):** للملفات النصية الحساسة (سكربتات وإعدادات وأسرار صغيرة) يحفظ خط الأساس المحتوى، وعند التعديل يعرض التقرير والطرفية الفرق سطرًا بسطر بصيغة unified diff.
+- **كشف العبث بخط الأساس نفسه:** بصمة SHA-256 لملف الخط الأساس تُحفظ وتُتحقق عند كل فحص؛ أي تعديل خارجي يطلق تحذيرًا أحمر.
+- **كشف التغيير الجماعي (Burst):** 25+ تغيير في فحص واحد يطلق إنذار نمط «برامج الفدية».
 - **وضع المراقبة الحية `watch`** بفحص دوري وتنبيه فوري (مع صوت تنبيه اختياري).
 - **سجل أحداث دائم** (`history.jsonl`) يحتفظ بكل فحص وكل تغيير بتاريخه.
 - **تقرير HTML** عربي (RTL) افتراضيًا مع زر English: حالة المجلد، إحصائيات، وسجل زمني تفصيلي.
@@ -131,7 +135,7 @@ Running with no arguments starts this app mode; the CLI (`init`, `check`, `watch
 
 # 🔒 FIM — File Integrity Monitor (English)
 
-A zero-dependency file integrity monitoring system: take a SHA-256 baseline of any folder, then detect **modified**, **deleted**, and **added** files with instant alerts, a permanent history log, a polished bilingual HTML report, and a live local web dashboard.
+A zero-dependency file integrity monitoring system: take a SHA-256 baseline of any folder (content + permissions), then detect **modified**, **deleted**, **added** and **permission-changed** files with instant alerts, per-change risk scoring (secrets/scripts/startup/setuid), real unified diffs of changed text files, baseline tamper-evidence, ransomware-style mass-change burst alerts, a permanent history log, a polished bilingual HTML report, and a live local web dashboard.
 
 The same idea as professional SOC tools like Tripwire and AIDE, in a single Python file.
 
